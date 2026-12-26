@@ -837,13 +837,19 @@ final class Providers {
                     + ": " + abbrev(readAll(conn)));
         }
         String sentSummary = "";
+        boolean gotContent = false;
+        String firstRaw = "";
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(streamOf(conn), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                if (!line.startsWith("data:")) continue;
+                if (!line.startsWith("data:")) {
+                    if (firstRaw.isEmpty() && !line.trim().isEmpty()) firstRaw = line.trim();
+                    continue;
+                }
                 String d = line.substring(5).trim();
                 if (d.isEmpty() || d.equals("[DONE]")) continue;
+                if (firstRaw.isEmpty()) firstRaw = d;
                 JSONObject event;
                 try { event = new JSONObject(d); } catch (Exception e) { continue; }
                 JSONArray choices = event.optJSONArray("choices");
@@ -873,11 +879,15 @@ final class Providers {
                         }
                     }
                 } else if (phase.equals("answer") || phase.isEmpty()) {
-                    if (!content.isEmpty()) sink.content(content);
+                    if (!content.isEmpty()) { gotContent = true; sink.content(content); }
                 }
             }
         } finally {
             conn.disconnect();
+        }
+        if (!gotContent) {
+            throw new Exception("Qwen AI 无内容返回，上游响应: " + abbrev(firstRaw)
+                    + "（若提示游客/未登录/风控，请到供应商页重新登录真实账号）");
         }
     }
 
