@@ -39,7 +39,21 @@ public class ApiService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         Store.init(this);
-        startForeground(1, buildNotification());
+        try {
+            // Android 14+: manifest declares specialUse type, must pass it explicitly
+            // and hold FOREGROUND_SERVICE_SPECIAL_USE, else startForeground throws.
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, buildNotification(),
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(1, buildNotification());
+            }
+        } catch (Exception e) {
+            Store.log("前台服务启动失败: " + e);
+            running = false;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (!running) startServer();
         return START_STICKY;
     }
