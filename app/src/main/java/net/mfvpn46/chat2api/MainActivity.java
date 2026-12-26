@@ -375,9 +375,14 @@ public class MainActivity extends Activity {
             ApiService.running = false;
             toast("服务已停止");
         } else {
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
-            else startService(intent);
-            toast("服务启动中: " + baseUrl());
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+                else startService(intent);
+                toast("服务启动中: " + baseUrl());
+            } catch (Exception e) {
+                toast("启动失败: " + e.getMessage());
+                Store.log("启动服务失败: " + e);
+            }
         }
         new android.os.Handler(android.os.Looper.getMainLooper())
                 .postDelayed(this::buildUi, 600);
