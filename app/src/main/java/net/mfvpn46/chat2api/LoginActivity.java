@@ -214,8 +214,34 @@ public class LoginActivity extends Activity {
         return null;
     }
 
+    private boolean guestWarned;
+
+    /** Qwen AI issues a guest JWT before login; upstream rejects it. Keep polling. */
+    private boolean isGuestToken(String token) {
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length != 3) return false;
+            byte[] payload = android.util.Base64.decode(parts[1],
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP
+                            | android.util.Base64.NO_PADDING);
+            JSONObject j = new JSONObject(new String(payload, "UTF-8"));
+            String email = j.optString("email");
+            return email.contains("@guest.com") || j.optBoolean("is_guest", false)
+                    || "guest".equals(j.optString("role"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void accept(String token, String cookies) {
         if (done || token == null) return;
+        if ("qwen-ai".equals(provider) && isGuestToken(token)) {
+            if (!guestWarned) {
+                guestWarned = true;
+                toast("检测到游客登录态，请在页面里登录真实账号，登录后会自动提取");
+            }
+            return;
+        }
         token = token.trim();
         if (token.length() < 20 || token.contains(" ")) return;
         done = true;
